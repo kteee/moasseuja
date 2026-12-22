@@ -1,17 +1,19 @@
 import type { Session } from '@supabase/supabase-js';
 import { type ReactNode, useState } from 'react';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import type { Household } from '@/features/household/api';
 import { HouseholdOnboarding } from '@/features/household/onboarding';
 import { useCurrent } from '@/features/household/use-current';
-import { signInWithProvider, signOut } from '@/lib/auth';
+import { signInWithPassword, signInWithProvider, signOut } from '@/lib/auth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 type Ready = { session: Session; household: Household; households: Household[] };
@@ -22,8 +24,10 @@ type Ready = { session: Session; household: Household; households: Household[] }
  */
 export function Gate({ children }: { children: (ready: Ready) => ReactNode }) {
   const current = useCurrent();
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [testLogin, setTestLogin] = useState(false);
 
   if (current.status === 'ready') {
     return (
@@ -74,16 +78,32 @@ export function Gate({ children }: { children: (ready: Ready) => ReactNode }) {
       )}
 
       {current.status === 'loading' && (
-        <ThemedText type="small" style={styles.center}>
-          확인 중…
-        </ThemedText>
+        <ActivityIndicator
+          size="small"
+          color={theme.primary}
+          accessibilityLabel="불러오는 중"
+          style={styles.loading}
+        />
       )}
 
       {current.status === 'signed-out' && (
-        <GoogleButton
-          disabled={busy || !isSupabaseConfigured}
-          onPress={() => run(() => signInWithProvider('google'))}
-        />
+        <>
+          {!testLogin && (
+            <GoogleButton
+              disabled={busy || !isSupabaseConfigured}
+              onPress={() => run(() => signInWithProvider('google'))}
+            />
+          )}
+          <TestAccountLogin
+            open={testLogin}
+            onOpenChange={(open) => {
+              setTestLogin(open);
+              setAuthError(null);
+            }}
+            disabled={busy || !isSupabaseConfigured}
+            onSubmit={(id, password) => run(() => signInWithPassword(id, password))}
+          />
+        </>
       )}
 
       {current.status === 'no-household' && (
@@ -116,6 +136,85 @@ export function Gate({ children }: { children: (ready: Ready) => ReactNode }) {
         </ThemedText>
       )}
     </ScrollView>
+  );
+}
+
+/** 테스트 계정 로그인: 아이디·비밀번호 칸. 가입은 없고 미리 만들어 둔 계정만 들어올 수 있다. */
+function TestAccountLogin({
+  open,
+  onOpenChange,
+  disabled,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled: boolean;
+  onSubmit: (id: string, password: string) => void;
+}) {
+  const isDark = useColorScheme() === 'dark';
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const filled = id.trim().length > 0 && password.length > 0;
+  const submit = () => {
+    if (filled && !disabled) onSubmit(id, password);
+  };
+
+  // 처음에는 버튼만 보이고, 누르면 아이디·비밀번호 칸이 열린다.
+  if (!open) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => onOpenChange(true)}
+        style={({ pressed }) => [
+          styles.google,
+          styles.testButton,
+          isDark ? styles.googleDark : styles.googleLight,
+          { opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
+        ]}>
+        <ThemedText style={[styles.googleText, { color: isDark ? '#E3E3E3' : '#1F1F1F' }]}>
+          테스트 계정 로그인
+        </ThemedText>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.testLogin}>
+      <TextField
+        autoFocus
+        value={id}
+        onChangeText={setId}
+        placeholder="아이디"
+        accessibilityLabel="아이디"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        returnKeyType="next"
+      />
+      <TextField
+        value={password}
+        onChangeText={setPassword}
+        placeholder="비밀번호"
+        accessibilityLabel="비밀번호"
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+      <Button label="로그인" disabled={disabled || !filled} onPress={submit} />
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={() => onOpenChange(false)}
+        style={styles.testLoginClose}>
+        <ThemedText type="small" themeColor="textSecondary">
+          취소
+        </ThemedText>
+      </Pressable>
+    </View>
   );
 }
 
@@ -160,6 +259,9 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
+  loading: {
+    marginTop: Spacing.two,
+  },
   logo: {
     width: 84,
     height: 84,
@@ -170,6 +272,16 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 34,
     fontWeight: 700,
+  },
+  testButton: {
+    justifyContent: 'center',
+  },
+  testLogin: {
+    gap: Spacing.two,
+  },
+  testLoginClose: {
+    alignSelf: 'center',
+    paddingVertical: Spacing.one,
   },
   google: {
     flexDirection: 'row',

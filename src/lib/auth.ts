@@ -43,6 +43,31 @@ export async function signInWithProvider(provider: Provider): Promise<SignInResu
   return 'signed-in';
 }
 
+/** 테스트 계정 아이디 뒤에 붙는 주소. 아이디 "test" 는 Supabase 에 test@moja.test 로 등록한다. */
+const TEST_ACCOUNT_DOMAIN = 'moja.test';
+
+/** 테스트 계정인지. 테스트 계정은 여러 사람이 같이 쓰므로 회원 탈퇴를 막는다. */
+export function isTestAccount(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${TEST_ACCOUNT_DOMAIN}`);
+}
+
+/**
+ * 아이디·비밀번호 로그인. 가입 화면이 없어서, Supabase 대시보드에서 미리 만들어 둔 테스트 계정만 들어올 수 있다.
+ * 실패하면 Error 를 던진다.
+ */
+export async function signInWithPassword(id: string, password: string): Promise<SignInResult> {
+  const trimmed = id.trim();
+  const email = trimmed.includes('@') ? trimmed : `${trimmed}@${TEST_ACCOUNT_DOMAIN}`;
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    if (error.code === 'invalid_credentials') {
+      throw new Error('아이디 또는 비밀번호가 올바르지 않습니다');
+    }
+    throw error;
+  }
+  return 'signed-in';
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

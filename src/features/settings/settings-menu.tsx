@@ -20,7 +20,7 @@ import { GroupTitle, Initial, MenuRow, SIDE, SubScreen } from '@/features/settin
 import { CategoryScreen } from '@/features/transactions/category-manager';
 import { useTheme } from '@/hooks/use-theme';
 import { type ThemeMode, useThemeMode } from '@/lib/appearance';
-import { deleteMyAccount, signOut } from '@/lib/auth';
+import { deleteMyAccount, isTestAccount, signOut } from '@/lib/auth';
 
 /** 메뉴를 눌러 여는 세부 화면 */
 type Page = 'profile' | 'household' | 'categories' | 'assetGroups' | 'notifications';
@@ -178,12 +178,15 @@ export function SettingsMenu({ session, household }: { session: Session; househo
               title="로그아웃"
               onPress={confirmSignOut}
             />
-            <MenuRow
-              icon={{ ios: 'person.crop.circle.badge.xmark', android: 'person_remove' }}
-              title="회원 탈퇴"
-              danger
-              onPress={confirmDeleteAccount}
-            />
+            {/* 테스트 계정은 여러 사람이 같이 쓰므로 탈퇴를 보여 주지 않는다 (서버에서도 막는다) */}
+            {!isTestAccount(session.user.email) && (
+              <MenuRow
+                icon={{ ios: 'person.crop.circle.badge.xmark', android: 'person_remove' }}
+                title="회원 탈퇴"
+                danger
+                onPress={confirmDeleteAccount}
+              />
+            )}
             {error && (
               <ThemedText style={[styles.error, { color: theme.expense }]}>{error}</ThemedText>
             )}
