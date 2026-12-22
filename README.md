@@ -1,56 +1,62 @@
-# Welcome to your Expo app 👋
+# 모아쓰자
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+가족·커플이 함께 쓰는 안드로이드 공유 가계부 앱입니다.
 
-## Get started
+![홈, 내역 입력, 자산, 통계, 알림 내역 화면](.github/images/screens.png)
 
-1. Install dependencies
+## 프로젝트 배경
 
-   ```bash
-   npm install
-   ```
+기존 가계부 앱은 수입과 지출을 간편하게 기록할 수 있었지만, 여러 사람이 함께 기록하고 관리하는 공유 기능이 부족했습니다. 이를 보완하기 위해 가족이나 커플이 내역과 자산을 함께 관리할 수 있는 공유 가계부를 기획했습니다.
 
-2. Start the app
+처음에는 웹 서비스를 검토했으나, 일상에서의 접근성과 결제 알림을 활용한 입력 편의성을 고려해 안드로이드 앱으로 개발했습니다. 현재 직접 사용하면서 개선하고 있습니다.
 
-   ```bash
-   npx expo start
-   ```
+## 주요 기능
 
-In the output, you'll find options to open the app in a
+- **가계부 공유**: 초대 코드로 참여하고, 구성원이 바꾼 내용을 실시간으로 반영
+- **내역 관리**: 수입·지출·이체 기록, 2단계 분류, 구분·작성자별 필터와 달력 보기
+- **자산 관리**: 내역에 따른 자산·부채 잔액 자동 반영, 월별 순자산 추이
+- **통계·예산**: 분류별·월별·멤버별 통계, 전체 및 대분류별 월 예산
+- **결제 알림 연동**: 카드·은행 앱 알림에서 금액과 가맹점을 추출하고, 확인한 내역만 등록
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 기술 스택
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+| 구분 | 기술 |
+|---|---|
+| 앱 | React Native, Expo, Expo Router, TypeScript, TanStack Query |
+| 네이티브 모듈 | Kotlin, Expo Modules API, NotificationListenerService, SQLite |
+| 백엔드 | Supabase (Auth, PostgreSQL, Realtime) |
+| 빌드 | EAS Build |
 
-## Get a fresh project
+## 구조
 
-When you're ready, run:
+별도의 서버 없이 앱이 Supabase에 직접 연결됩니다.
 
-```bash
-npm run reset-project
+- **접근 제어**: RLS로 참여 중인 가계부의 데이터만 접근 허용
+- **잔액 처리**: 내역이 바뀌면 DB 트리거가 자산 잔액과 변동 기록을 갱신
+- **실시간 반영**: DB 트리거가 가계부별 비공개 채널로 변경 신호를 보내고, 앱이 다시 조회
+- **알림 보호**: 결제 알림 원문은 기기에만 저장하고 추출한 정보만 전송
+
+```
+src/app        화면 (Expo Router)
+src/features   기능별 코드 (내역, 자산, 통계, 예산, 결제 알림 등)
+modules        결제 알림 수집 네이티브 모듈 (Kotlin)
+supabase       DB 마이그레이션 (SQL)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## 실행 방법
 
-### Other setup steps
+1. Supabase 프로젝트를 만들고 `supabase/migrations`의 SQL을 번호순으로 실행합니다.
+2. Supabase Auth에서 Google 로그인을 설정합니다.
+3. `.env.example`을 `.env.local`로 복사하고 Supabase 주소와 공개 키를 입력합니다.
+4. 앱을 설치하고 실행합니다.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npm install
+npx expo run:android
+```
 
-## Learn more
+결제 알림 수집에 네이티브 모듈을 사용하므로 Expo Go에서는 실행되지 않습니다.
 
-To learn more about developing your project with Expo, look at the following resources:
+## 개발 방식
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+기획, 정책 정의, 화면 구성 결정과 실제 기기에서의 기능 검증은 직접 수행하고, 기술 설계와 코드 작성에는 Claude Code를 활용했습니다.
