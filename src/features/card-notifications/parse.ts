@@ -21,6 +21,9 @@ const AMOUNT = /([0-9][0-9,]*)\s*원/g;
 export function parseNotification(title: string, body: string): Parsed | null {
   const text = `${title}\n${body}`;
 
+  // 광고 표시가 붙은 알림은 "결제하면 5,000원 할인"처럼 금액과 결제 낱말이 있어도 결제가 아니다.
+  if (/[(\[]\s*광고\s*[)\]]/.test(text)) return null;
+
   // 금액: "누적 1,234,567원", "잔액 50,000원" 은 결제 금액이 아니므로 건너뛴다.
   let amount = 0;
   for (const m of text.matchAll(AMOUNT)) {

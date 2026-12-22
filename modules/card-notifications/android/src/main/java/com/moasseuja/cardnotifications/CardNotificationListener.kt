@@ -45,6 +45,9 @@ object PaymentFilter {
   private val amount = Regex("""[0-9][0-9,]*\s*원""")
   private val keywords = listOf("승인", "결제", "출금", "입금", "취소", "사용", "이체")
 
+  // 광고 표시가 붙은 알림은 금액과 결제 낱말이 있어도 결제가 아니다.
+  private val ad = Regex("""[(\[]\s*광고\s*[)\]]""")
+
   fun looksLikePayment(text: String): Boolean =
-    amount.containsMatchIn(text) && keywords.any { text.contains(it) }
+    !ad.containsMatchIn(text) && amount.containsMatchIn(text) && keywords.any { text.contains(it) }
 }
